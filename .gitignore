@@ -1,0 +1,22 @@
+# Secrets — API keys live only here or in chrome.storage.local, never in git
+.env
+.env.*
+*.key
+secrets/
+
+# Dependencies and test output
+node_modules/
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Spike scratch output (captured API bodies may contain request metadata)
+spike/captures/
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/
+
+# Local-model benchmark outputs written next to spike/bench.ps1
+spike/answer_*.txt
