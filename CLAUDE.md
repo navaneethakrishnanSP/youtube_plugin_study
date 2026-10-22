@@ -75,6 +75,9 @@ The router uses local heuristics only and never makes an extra LLM call to decid
   - **Fallbacks:** the DOM transcript panel, then frame-only with a notice.
   - YouTube is a single-page app: re-read the player response on `yt-navigate-finish`.
 - **Frame:** video element → canvas → JPEG, sized per tier. Skip ads (`.ad-showing`).
+- **Automated browsers get empty captions.** In Playwright Chromium every `/api/timedtext` response is 200 with 0 bytes (YouTube's bot check), even the player's own request (traced 2026-10-20). Real-caption behaviour can only be verified in the user's own Chrome. Do not try to disguise the test browser to get around this. The local fixture's fake player covers the logic.
+- **Real player caption API** (traced 2026-10-20): `setOption('captions','track',{languageCode})` triggers a fresh XHR on every call (no caching). `setOption('captions','track',{})` turns captions off. `getOption('captions','track')` returns the current track, and is briefly null right after page load, before YouTube applies default captions.
+- **After reloading the extension**, open YouTube tabs keep the old build's scripts and DOM. Switching a tab on tears these down first (`resetStaleInstance` in `sw.js`).
 
 ## Stages (each must meet its "done" before the next)
 

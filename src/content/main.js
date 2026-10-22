@@ -42,9 +42,32 @@
     return panel;
   }
 
+  // Pause and seek can fire back to back; only the newest refresh may render.
+  let refreshSeq = 0;
+
   async function refresh() {
     if (!panel || !panel.isOpen()) return;
-    panel.render(await ns.capture());
+    const seq = ++refreshSeq;
+    const cap = await ns.capture();
+    if (seq !== refreshSeq || !panel) return;
+    panel.render(cap);
+    if (!cap.videoId) return;
+    panel.renderTranscript({ status: 'loading' });
+    /** @type {any} */
+    let t;
+    try {
+      t = await ns.getTranscript(cap.videoId);
+    } catch (err) {
+      // Never leave the panel stuck on "Loading": any failure becomes the error note.
+      console.warn('[study] transcript failed', err);
+      t = { status: 'error' };
+    }
+    if (seq !== refreshSeq || !panel) return;
+    if (t.status === 'ok') {
+      panel.renderTranscript({ status: 'ok', label: t.label, window: ns.windowAround(t.lines, cap.time) });
+    } else {
+      panel.renderTranscript({ status: t.status === 'none' ? 'none' : 'error' });
+    }
   }
 
   async function openPanel() {
@@ -137,6 +160,7 @@
   ns.enable = function () {
     if (enabled) return;
     enabled = true;
+    ns.setCaptureEnabled(true);
     document.addEventListener('yt-navigate-finish', onNavigate);
     document.addEventListener('fullscreenchange', onLayoutChange);
     onNavigate();
@@ -145,6 +169,7 @@
   ns.disable = function () {
     if (!enabled) return;
     enabled = false;
+    ns.setCaptureEnabled(false);
     document.removeEventListener('yt-navigate-finish', onNavigate);
     document.removeEventListener('fullscreenchange', onLayoutChange);
     if (layoutObserver) layoutObserver.disconnect();

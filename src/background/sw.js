@@ -1,9 +1,14 @@
 // @ts-check
 import { createTabState, isYouTube } from './tab-state.js';
 
+// Page world: needs the player API and the player's own network requests.
+const PAGE_FILES = ['src/content/hook-main.js'];
+// Isolated world, in dependency order.
 const CONTENT_FILES = [
   'src/content/util.js',
+  'src/content/transcript.js',
   'src/content/capture.js',
+  'src/content/captions.js',
   'src/content/panel.js',
   'src/content/main.js',
 ];
@@ -27,8 +32,32 @@ async function setBadge(tabId, on) {
   });
 }
 
+/**
+ * After the extension is reloaded, an open YouTube tab still holds the previous
+ * build's content scripts and DOM (old button, old panel). Tear those down so the
+ * fresh injection doesn't mistake them for its own. Runs in the isolated world.
+ */
+function resetStaleInstance() {
+  const g = /** @type {any} */ (globalThis);
+  try {
+    g.__ytStudy?.disable?.();
+  } catch {
+    // The old instance may already be dead (invalidated extension context).
+  }
+  delete g.__ytStudy;
+  document.getElementById('yt-study-toggle-btn')?.remove();
+  document.getElementById('yt-study-panel-host')?.remove();
+}
+
+/** @param {number} tabId */
+async function injectFresh(tabId) {
+  await chrome.scripting.executeScript({ target: { tabId }, func: resetStaleInstance });
+  await inject(tabId);
+}
+
 /** @param {number} tabId */
 async function inject(tabId) {
+  await chrome.scripting.executeScript({ target: { tabId }, files: PAGE_FILES, world: 'MAIN' });
   await chrome.scripting.executeScript({ target: { tabId }, files: CONTENT_FILES });
 }
 
@@ -43,7 +72,8 @@ async function toggleTab(tabId, url) {
   const on = !(await tabs.isOn(tabId));
   await tabs.set(tabId, on);
   if (on) {
-    await inject(tabId);
+    // Switching on is an explicit user action, so start from a clean slate.
+    await injectFresh(tabId);
   } else {
     // The tab may have navigated away or closed; nothing to tear down then.
     await chrome.tabs.sendMessage(tabId, { type: 'study:off' }).catch(() => undefined);

@@ -1,8 +1,10 @@
 import { test as base, chromium } from '@playwright/test';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const EXTENSION_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const CAPTIONS = JSON.parse(readFileSync(path.join(EXTENSION_DIR, 'tests', 'e2e', 'fixtures', 'captions.json'), 'utf8'));
 
 // Extensions need a persistent context and the bundled Chromium (branded Chrome
 // removed the side-load flags).
@@ -11,6 +13,8 @@ export const test = base.extend({
     const context = await chromium.launchPersistentContext('', {
       channel: 'chromium',
       headless: process.env.HEADED ? false : true,
+      // SLOWMO=600 slows every action so a person can follow along.
+      slowMo: Number(process.env.SLOWMO || 0),
       viewport: { width: 1400, height: 900 },
       args: [`--disable-extensions-except=${EXTENSION_DIR}`, `--load-extension=${EXTENSION_DIR}`, '--autoplay-policy=no-user-gesture-required'],
     });
@@ -25,6 +29,14 @@ export const test = base.extend({
       const url = new URL(route.request().url());
       if (url.pathname === '/watch') return route.fulfill({ path: path.join(fixtures, 'watch.html'), contentType: 'text/html' });
       if (url.pathname === '/__fixture/slides.webm') return route.fulfill({ path: path.join(fixtures, 'slides.webm'), contentType: 'video/webm' });
+      if (url.pathname === '/api/timedtext') {
+        const v = url.searchParams.get('v');
+        // fixtureD: a dense 1 s-per-line transcript, long enough that the list must scroll.
+        const lines = v === 'fixtureD' ? Array.from({ length: 120 }, (_, i) => `dense line ${i}`) : CAPTIONS[v] || [];
+        const stepMs = v === 'fixtureD' ? 1000 : 3000;
+        const events = lines.map((text, i) => ({ tStartMs: i * stepMs, dDurationMs: stepMs - 100, segs: [{ utf8: text }] }));
+        return route.fulfill({ body: JSON.stringify({ events }), contentType: 'application/json' });
+      }
       return route.abort();
     });
     await use(true);

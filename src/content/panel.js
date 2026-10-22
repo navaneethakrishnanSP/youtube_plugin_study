@@ -21,6 +21,8 @@
       .panel { --bg: #212121; --fg: #f1f1f1; --muted: #aaaaaa; --line: #3f3f3f; --accent: #8ab4f8; }
     }
     :host([data-mode="overlay"]) .panel { box-shadow: 0 4px 24px rgba(0,0,0,.4); }
+    /* Floating over the paused video: the video itself is the frame, so skip the thumbnail. */
+    :host([data-mode="overlay"]) figure img { display: none; }
     header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
     .label { font-weight: 500; font-size: 15px; }
     .close {
@@ -46,6 +48,20 @@
     }
     button.ask:disabled { background: var(--line); color: var(--muted); cursor: not-allowed; }
     .status { color: var(--muted); font-size: 12px; margin-top: 8px; min-height: 1em; }
+    details.transcript { margin: 0 0 10px; border: 1px solid var(--line); border-radius: 8px; }
+    details.transcript summary {
+      cursor: pointer; padding: 6px 8px; font-size: 13px; font-weight: 500; list-style-position: inside;
+    }
+    .tmeta { color: var(--muted); font-weight: 400; }
+    /* position: relative makes the list the lines' offsetParent, which the scroll-to-current maths relies on. */
+    ol.lines { position: relative; list-style: none; margin: 0; padding: 0 8px 6px; max-height: 180px; overflow-y: auto; font-size: 13px; }
+    :host([data-mode="overlay"]) ol.lines { max-height: 120px; }
+    ol.lines li { display: flex; gap: 8px; padding: 2px 4px; border-radius: 4px; }
+    ol.lines li .ts { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+    ol.lines li.current { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+    ol.lines li.upcoming { color: var(--muted); }
+    .tnote { color: var(--muted); font-size: 12px; padding: 0 8px 6px; }
+    .tnote:empty { display: none; }
   `;
 
   const MARKUP = `
@@ -60,6 +76,11 @@
         <img alt="Paused video frame">
         <figcaption class="notice" hidden></figcaption>
       </figure>
+      <details class="transcript" open>
+        <summary>Transcript <span class="tmeta"></span></summary>
+        <ol class="lines"></ol>
+        <div class="tnote"></div>
+      </details>
       <form>
         <textarea rows="2" placeholder="Ask about this moment"></textarea>
         <button class="ask" type="submit">Ask</button>
@@ -71,6 +92,12 @@
     ad: 'An ad is playing, so the frame was skipped.',
     'no-video': 'No video found on this page.',
     'no-frame-yet': "The video hasn't shown a frame yet. Let it play a moment, then pause again.",
+  };
+
+  const TRANSCRIPT_NOTES = {
+    loading: 'Loading captions…',
+    none: "This video has no captions. Answers will use what's on screen only.",
+    error: "Couldn't load captions this time. Answers will use what's on screen only.",
   };
 
   /** @param {{ onClose: () => void }} opts */
@@ -134,6 +161,40 @@
         input.focus({ preventScroll: true });
       },
       setAskState,
+      /**
+       * @param {{ status: 'loading' | 'none' | 'error' }
+       *   | { status: 'ok', label: string, window: { from: number, to: number, lines: { start: number, text: string, role: string }[] } }} t
+       */
+      renderTranscript(t) {
+        const ol = /** @type {HTMLOListElement} */ ($('ol.lines'));
+        const meta = $('.tmeta');
+        const note = $('.tnote');
+        ol.replaceChildren();
+        if (t.status !== 'ok') {
+          meta.textContent = '';
+          note.textContent = TRANSCRIPT_NOTES[t.status];
+          host.dataset.transcript = t.status;
+          return;
+        }
+        const { window: win, label } = t;
+        meta.textContent = `· ${label} · ${ns.formatTime(win.from)}–${ns.formatTime(win.to)}`;
+        note.textContent = win.lines.length ? '' : 'No captions near this point.';
+        for (const line of win.lines) {
+          const li = document.createElement('li');
+          li.className = line.role;
+          const ts = document.createElement('span');
+          ts.className = 'ts';
+          ts.textContent = ns.formatTime(line.start);
+          const text = document.createElement('span');
+          text.textContent = line.text;
+          li.append(ts, text);
+          ol.append(li);
+        }
+        host.dataset.transcript = 'ok';
+        // Keep the current line in view inside the list without scrolling the page.
+        const current = /** @type {HTMLElement | null} */ (ol.querySelector('li.current'));
+        if (current) ol.scrollTop = Math.max(0, current.offsetTop - ol.clientHeight / 3);
+      },
       /** @param {{ title: string, chapter: string | null, time: number, frame?: any }} cap */
       render(cap) {
         $('.vtitle').textContent = cap.title || 'Untitled video';

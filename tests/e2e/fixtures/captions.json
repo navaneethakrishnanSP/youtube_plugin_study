@@ -1,0 +1,26 @@
+{
+  "fixtureA": [
+    "Today we look at how models learn by minimising a loss.",
+    "The loss surface tells us how wrong the model is.",
+    "The gradient points uphill, so we step the other way.",
+    "That update rule is gradient descent.",
+    "The learning rate sets how big each step is.",
+    "Too small and training crawls.",
+    "Too large and the loss bounces or diverges.",
+    "Momentum keeps a running average of past gradients.",
+    "To sum up, tune the learning rate on validation loss.",
+    "Next time we look at adaptive optimisers."
+  ],
+  "fixtureB": [
+    "In this session we watch a model train step by step.",
+    "Early on the loss drops quickly.",
+    "Then it flattens as the easy patterns are learned.",
+    "Validation loss tells us if we are overfitting.",
+    "When it rises while training loss falls, stop early.",
+    "Batch size changes how noisy each update is.",
+    "Smaller batches add noise that can help generalise.",
+    "Warm-up starts with a small learning rate.",
+    "Then the schedule decays it over time.",
+    "That is the shape of a healthy training run."
+  ]
+}
