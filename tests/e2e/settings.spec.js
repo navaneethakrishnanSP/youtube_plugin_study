@@ -97,3 +97,27 @@ test('Ollama card: no key box, on/off switch persists, test reports when Ollama 
   await card.locator('.test').click();
   await expect(card.locator('.result')).toContainText('Ollama is running');
 });
+
+test('content scripts on YouTube cannot read saved keys', async ({ context, fakeYouTube, serviceWorker }) => {
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ providerKeys: { groq: 'gsk_FAKEFAKEFAKE1234567890wxyz' } }));
+  const page = await context.newPage();
+  await page.goto('https://www.youtube.com/watch?v=fixtureA');
+  const result = await serviceWorker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ url: 'https://www.youtube.com/watch*' });
+    const [r] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: async () => {
+        try {
+          return JSON.stringify(await chrome.storage.local.get('providerKeys'));
+        } catch (e) {
+          return `denied: ${e instanceof Error ? e.message : e}`;
+        }
+      },
+    });
+    return r.result;
+  });
+  expect(result).not.toContain('gsk_');
+  // The trusted settings page still reads them.
+  const stored = await serviceWorker.evaluate(() => chrome.storage.local.get('providerKeys'));
+  expect(stored.providerKeys.groq).toContain('gsk_');
+});

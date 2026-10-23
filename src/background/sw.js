@@ -15,6 +15,11 @@ const CONTENT_FILES = [
 
 const tabs = createTabState(chrome.storage.session);
 
+// Provider keys live in storage.local, which content scripts can read by default.
+// Ours never need them (provider calls go through this worker), so a compromised
+// YouTube renderer must not be able to read them either.
+chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(report);
+
 /** @param {unknown} err */
 function report(err) {
   console.warn('[study]', err);
