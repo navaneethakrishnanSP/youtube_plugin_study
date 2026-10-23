@@ -12,7 +12,7 @@ Global preferences in `~/.claude/CLAUDE.md` still apply. This file adds project 
   - The extension stores keys in `chrome.storage.local`.
   - Dev and spike scripts read them from `.env.local` (gitignored); never echo them.
   - Gemini: send the key in the `x-goog-api-key` header, never as `?key=`.
-- **Model IDs and free-tier limits are not facts to recall.** Check them against current docs before changing `config.js`. Last checked 2026-10-07.
+- **Model IDs and free-tier limits are not facts to recall.** Check them against current docs before changing `config.js`. Last checked 2026-10-22 (OpenRouter list 2026-10-23).
 - Commit or push only when the user asks. Work on a branch, not `main`.
 
 ## Agreed UX (2026-10-07)
@@ -38,17 +38,19 @@ The router uses local heuristics only and never makes an extra LLM call to decid
 
 | Tier | Trigger | Chain |
 |---|---|---|
-| Quick | Short define / acronym / bare-term questions | Local `qwen3-vl:4b-instruct` → Gemini Flash-Lite → Gemini Flash |
-| Standard | Default; "explain what's on screen" | Gemini Flash models → Flash-Lite → (Grok if a key is set) → local (labelled "local model, check this") |
-| Deep | elaborate / derive / compare / why / step-by-step / force key | Paid Gemini Pro or Grok **only if enabled** → Gemini Flash with high thinking |
+| Quick | Short define / acronym / bare-term questions | Local `qwen3-vl:4b-instruct` (if enabled) → Gemini Flash-Lite → Groq → OpenRouter |
+| Standard | Default; "explain what's on screen" | Gemini Flash → Groq → OpenRouter → Flash-Lite → local (labelled "local model, check this") |
+| Deep | elaborate / derive / compare / why / step-by-step / Ctrl+Enter | Gemini Flash with high thinking → Groq → OpenRouter |
 
 - On a 429 or quota error, mark the model exhausted (per model for rate/daily limits, per provider for credit/auth errors), switch to the next model, and show a visible "quota out on X, switched to Y" notice.
 - If every model is exhausted, show the quota-out message only.
-- Paid providers are off by default.
+- **No paid models, ever** (user decision 2026-10-22). Providers: Gemini, Groq, OpenRouter (`:free` models only; the code refuses a non-free fallback), plus optional local Ollama. Each needs only a free, no-card key, entered on the settings page.
+- Providers without a saved key are skipped silently. OpenRouter gets a list of free vision models (`models`) and `reasoning: {effort: 'none'}`, since reasoning tokens count against `max_tokens`.
+- Host permissions for the providers are declared in the manifest, not requested when a key is added. Playwright can't click Chrome's permission prompt, so the request-later version was untestable.
 
 ## Local model (Ollama)
 
-- Ollama 0.40.0. Settings are **user** environment variables:
+- Ollama 0.40.5 (it auto-updates). **The Ollama app's own Settings → Model location overrides `OLLAMA_MODELS`.** After an update it reverted to `C:\Users\navan\.ollama\models` and the model "disappeared"; the user set it back in the app. The first call after load takes about 15 s (the Test timeout is 120 s). Other settings are **user** environment variables:
   - `OLLAMA_MODELS=D:\ollama\models`
   - `OLLAMA_ORIGINS=chrome-extension://*`
   - `OLLAMA_MAX_LOADED_MODELS=1`
@@ -78,6 +80,7 @@ The router uses local heuristics only and never makes an extra LLM call to decid
 - **Automated browsers get empty captions.** In Playwright Chromium every `/api/timedtext` response is 200 with 0 bytes (YouTube's bot check), even the player's own request (traced 2026-10-20). Real-caption behaviour can only be verified in the user's own Chrome. Do not try to disguise the test browser to get around this. The local fixture's fake player covers the logic.
 - **Real player caption API** (traced 2026-10-20): `setOption('captions','track',{languageCode})` triggers a fresh XHR on every call (no caching). `setOption('captions','track',{})` turns captions off. `getOption('captions','track')` returns the current track, and is briefly null right after page load, before YouTube applies default captions.
 - **After reloading the extension**, open YouTube tabs keep the old build's scripts and DOM. Switching a tab on tears these down first (`resetStaleInstance` in `sw.js`).
+- **Content files are read from disk on every injection; the service worker only at extension load.** Until the user reloads the extension, an old worker injects new files with its old file list (Stage 1's list had no `captions.js`, giving `ns.setCaptureEnabled is not a function`). `main.js` refuses to start on an incomplete namespace. Whenever `sw.js` or the file list changes, tell the user to reload the extension.
 
 ## Stages (each must meet its "done" before the next)
 

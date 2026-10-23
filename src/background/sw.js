@@ -114,4 +114,4 @@ chrome.commands.onCommand.addListener((command, tab) => {
 });
 
 // Test hook: Playwright cannot click the toolbar icon.
-/** @type {any} */ (globalThis).__study = { toggleTab, isOn: (/** @type {number} */ id) => tabs.isOn(id) };
+/** @type {any} */ (globalThis).__study = { toggleTab, isOn: (/** @type {number} */ id) => tabs.isOn(id), inject, injectFresh };

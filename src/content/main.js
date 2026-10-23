@@ -3,6 +3,15 @@
 // layout changes, and on/off for this tab. Safe to inject more than once.
 (function (root) {
   const ns = root.__ytStudy;
+  // Content files are read from disk on every injection, the service worker only
+  // when the extension loads: an older worker can inject this file without its
+  // newer siblings. Starting half-wired breaks the panel, so refuse instead.
+  const NEEDS = ['bookIcon', 'choosePlacement', 'windowAround', 'capture', 'getTranscript', 'setCaptureEnabled', 'createPanel'];
+  const missing = NEEDS.filter((k) => typeof ns?.[k] !== 'function');
+  if (missing.length) {
+    console.warn(`[study] incomplete install (missing ${missing.join(', ')}). Reload the extension at chrome://extensions.`);
+    return;
+  }
   if (ns.started) {
     ns.enable();
     return;
