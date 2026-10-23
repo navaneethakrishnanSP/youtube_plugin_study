@@ -102,10 +102,10 @@ test('panel: pauses video, shows frame/title/time/chapter, isolates keys and cli
   }
   await expect(textarea).toHaveValue('k jlf');
 
-  // Ask is disabled (not hidden) until answering exists, with a note saying why.
+  // Ask is live, and the line under it explains the keys.
   await expect(host.locator('button.ask')).toBeVisible();
-  await expect(host.locator('button.ask')).toBeDisabled();
-  await expect(host.locator('.status')).toHaveText(/Answers arrive in the next update/);
+  await expect(host.locator('button.ask')).toBeEnabled();
+  await expect(host.locator('.status')).toHaveText(/Ctrl\+Enter for a deeper answer/);
   // Enter never inserts a newline; Shift+Enter does.
   await textarea.press('Enter');
   await expect(textarea).toHaveValue('k jlf');

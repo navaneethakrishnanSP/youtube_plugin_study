@@ -6,7 +6,7 @@
   // Content files are read from disk on every injection, the service worker only
   // when the extension loads: an older worker can inject this file without its
   // newer siblings. Starting half-wired breaks the panel, so refuse instead.
-  const NEEDS = ['bookIcon', 'choosePlacement', 'windowAround', 'capture', 'getTranscript', 'setCaptureEnabled', 'createPanel'];
+  const NEEDS = ['bookIcon', 'choosePlacement', 'windowAround', 'capture', 'getTranscript', 'setCaptureEnabled', 'parseAnswer', 'createPanel'];
   const missing = NEEDS.filter((k) => typeof ns?.[k] !== 'function');
   if (missing.length) {
     console.warn(`[study] incomplete install (missing ${missing.join(', ')}). Reload the extension at chrome://extensions.`);
@@ -40,7 +40,14 @@
   }
 
   function mountPanel() {
-    if (!panel) panel = ns.createPanel({ onClose: closePanel });
+    if (!panel) {
+      panel = ns.createPanel({
+        onClose: closePanel,
+        onAsk: ask,
+        onJump: jumpTo,
+        onOpenSettings: () => chrome.runtime.sendMessage({ type: 'study:open-settings' }).catch(() => undefined),
+      });
+    }
     const mode = placement();
     const target =
       mode === 'column'
@@ -90,9 +97,101 @@
     await refresh();
   }
 
+  // One question at a time; asking again or closing the panel cancels the last one.
+  /** @type {chrome.runtime.Port | null} */
+  let askPort = null;
+
+  function cancelAsk() {
+    if (!askPort) return;
+    const port = askPort;
+    askPort = null;
+    port.disconnect();
+  }
+
+  /** Jump links seek but keep the video paused; the user presses play. */
+  /** @param {number} sec */
+  function jumpTo(sec) {
+    const video = ns.getVideo();
+    if (!video || !Number.isFinite(sec) || sec < 0) return;
+    video.currentTime = Number.isFinite(video.duration) ? Math.min(sec, video.duration) : sec;
+  }
+
+  const CAPTURE_NOTE = {
+    quick: 'Quick question. Capturing the frame…',
+    standard: 'Capturing the frame and transcript…',
+    deep: 'Deep question. Capturing a sharper frame and the transcript…',
+  };
+
+  /** The moment as it is now, with the frame sized for the tier. */
+  /** @param {number} frameEdge */
+  async function gatherContext(frameEdge) {
+    const meta = ns.readMeta();
+    const shot = meta.isAd ? null : await ns.captureFrame(frameEdge);
+    const frame = shot && 'dataUrl' in shot ? { mime: 'image/jpeg', imageB64: shot.dataUrl.slice(shot.dataUrl.indexOf(',') + 1) } : null;
+    let transcript = null;
+    if (meta.videoId) {
+      try {
+        const t = await ns.getTranscript(meta.videoId);
+        if (t.status === 'ok') {
+          const win = ns.windowAround(t.lines, meta.time);
+          transcript = { label: t.label, lines: win.lines.map((/** @type {any} */ l) => ({ start: l.start, text: l.text })) };
+        }
+      } catch (err) {
+        // Answer from the frame alone rather than fail the question.
+        console.warn('[study] transcript for question failed', err);
+      }
+    }
+    return { type: 'context', meta: { title: meta.title, chapter: meta.chapter, time: meta.time }, frame, transcript };
+  }
+
+  /** @param {{ question: string, forceDeep: boolean }} q */
+  function ask({ question, forceDeep }) {
+    if (!panel) return;
+    cancelAsk();
+    const p = panel;
+    const video = ns.getVideo();
+    if (video && !video.paused) video.pause();
+    p.setBusy(question, 'Reading your question…');
+    const port = chrome.runtime.connect({ name: 'study-ask' });
+    askPort = port;
+    const settle = () => {
+      if (askPort === port) askPort = null;
+      port.disconnect();
+    };
+    port.onMessage.addListener(async (/** @type {any} */ msg) => {
+      if (askPort !== port || !msg) return;
+      if (msg.type === 'need-context') {
+        p.setProgress(CAPTURE_NOTE[/** @type {keyof typeof CAPTURE_NOTE} */ (msg.tier)] || CAPTURE_NOTE.standard);
+        const ctx = await gatherContext(msg.frameEdge);
+        if (askPort === port) port.postMessage(ctx);
+      } else if (msg.type === 'progress') {
+        p.setProgress(String(msg.note));
+      } else if (msg.type === 'answer') {
+        settle();
+        p.showAnswer({ ...msg, question });
+      } else if (msg.type === 'hint') {
+        settle();
+        p.showHint(String(msg.text));
+      } else if (msg.type === 'error') {
+        settle();
+        p.showError(String(msg.message), { settings: msg.code === 'no-providers' });
+      }
+    });
+    port.onDisconnect.addListener(() => {
+      if (askPort !== port) return;
+      askPort = null;
+      p.showError("The extension didn't answer. Reload it at chrome://extensions, then try again.");
+    });
+    port.postMessage({ type: 'ask', question, forceDeep });
+  }
+
   // Closing never resumes playback; the user presses play when ready.
   function closePanel() {
-    if (panel) panel.hide();
+    cancelAsk();
+    if (panel) {
+      panel.ready();
+      panel.hide();
+    }
   }
 
   function togglePanel() {
@@ -178,6 +277,7 @@
   ns.disable = function () {
     if (!enabled) return;
     enabled = false;
+    cancelAsk();
     ns.setCaptureEnabled(false);
     document.removeEventListener('yt-navigate-finish', onNavigate);
     document.removeEventListener('fullscreenchange', onLayoutChange);

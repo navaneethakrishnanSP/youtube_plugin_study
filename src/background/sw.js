@@ -1,5 +1,8 @@
 // @ts-check
 import { createTabState, isYouTube } from './tab-state.js';
+import { createAskHandler, PORT_NAME } from './ask.js';
+import { getKeys, getSettings } from './keys.js';
+import { generate } from '../providers/index.js';
 
 // Page world: needs the player API and the player's own network requests.
 const PAGE_FILES = ['src/content/hook-main.js'];
@@ -9,6 +12,7 @@ const CONTENT_FILES = [
   'src/content/transcript.js',
   'src/content/capture.js',
   'src/content/captions.js',
+  'src/content/answer.js',
   'src/content/panel.js',
   'src/content/main.js',
 ];
@@ -107,6 +111,28 @@ chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   tabs.set(tabId, false).catch(report);
+});
+
+const handleAsk = createAskHandler({
+  loadSetup: async () => ({ keys: await getKeys(chrome.storage.local), settings: await getSettings(chrome.storage.local) }),
+  generate,
+});
+
+// Questions arrive on a port from the panel. Only our own content scripts, in a
+// YouTube tab that has study mode on, may ask.
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== PORT_NAME) return;
+  const tab = port.sender?.tab;
+  if (port.sender?.id !== chrome.runtime.id || tab?.id === undefined || !isYouTube(tab.url)) {
+    port.disconnect();
+    return;
+  }
+  // Attach the handler now: messages posted before a listener exists are dropped.
+  handleAsk(port, () => tabs.isOn(/** @type {number} */ (tab.id)));
+});
+
+chrome.runtime.onMessage.addListener((msg, sender) => {
+  if (msg?.type === 'study:open-settings' && sender.id === chrome.runtime.id) chrome.runtime.openOptionsPage().catch(report);
 });
 
 chrome.commands.onCommand.addListener((command, tab) => {

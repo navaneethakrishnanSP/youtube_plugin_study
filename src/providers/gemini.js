@@ -60,6 +60,9 @@ export async function generate(a, fetchImpl = fetch) {
   try {
     res = await fetchImpl(url, init);
   } catch (err) {
+    if (err instanceof Error && err.name === 'TimeoutError') {
+      throw new ProviderError('timeout', err.message, { provider: 'gemini', model: a.model });
+    }
     throw new ProviderError('network', err instanceof Error ? err.message : 'network error', { provider: 'gemini', model: a.model });
   }
   const body = await res.text();
