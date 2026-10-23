@@ -179,3 +179,33 @@ test('a tab whose study mode is off is refused before any work', async () => {
   assert.equal(loaded, false);
   assert.equal(port.sent.length, 0);
 });
+
+test('a slow provider gets "still waiting" lines with the time and when it moves on', async () => {
+  const handle = createAskHandler({
+    loadSetup: async () => ALL,
+    waitTickMs: 15,
+    generate: (req) => new Promise((resolve) => setTimeout(() => resolve(ok(req)), 80)),
+  });
+  const port = fakePort();
+  handle(port);
+  port.send({ type: 'ask', question: 'explain this slide' });
+  const last = await port.finished;
+  assert.equal(last.type, 'answer');
+  const waiting = port.sent.filter((m) => m.type === 'progress' && /^Still waiting for Google Gemini/.test(m.note));
+  assert.ok(waiting.length >= 2, `got ${waiting.length}`);
+  assert.match(waiting[0].note, /moves on after 45 s\)$/);
+  // The ticker stops once the answer is in.
+  const count = port.sent.length;
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(port.sent.length, count);
+});
+
+test('switched entries carry a plain reason', async () => {
+  const r = await ask('explain this slide', {
+    generate: (req, n) => {
+      if (n === 1) throw new ProviderError('timeout', 'slow');
+      return ok(req);
+    },
+  });
+  assert.deepEqual(r.last.switched.map((s) => s.reason), ['was too slow']);
+});

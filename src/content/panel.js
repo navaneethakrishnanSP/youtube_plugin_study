@@ -321,7 +321,7 @@
       /**
        * @param {{ question: string, text: string, model: string, providerLabel: string, usage: any,
        *   tier: 'quick' | 'standard' | 'deep', caution: string | null, pausedAt: number,
-       *   switched: { label: string, kind: string }[] }} a
+       *   switched: { label: string, kind: string, reason?: string }[] }} a
        */
       showAnswer(a) {
         clearResult();
@@ -333,7 +333,7 @@
         $('.body').replaceChildren(...blocksToNodes(blocks, onJump));
         $('.caution').textContent = a.caution || '';
         $('.switched').textContent = a.switched.length
-          ? `${a.switched.map((x) => x.label.split(' (')[0]).join(', ')} couldn't answer, so ${a.providerLabel} did.`
+          ? `${a.switched.map((x) => `${x.label.split(' (')[0]} ${x.reason || "couldn't answer"}`).join('; ')}, so ${a.providerLabel} answered.`
           : '';
         $('.foot').textContent = `${a.providerLabel} · ${a.model} · ${TIER_LABEL[a.tier]} · ${tokensText(a.usage)}`;
         answer.hidden = false;

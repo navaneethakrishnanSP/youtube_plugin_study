@@ -73,6 +73,7 @@ export function allFailedMessage(failures) {
  * @param {{
  *   loadSetup: () => Promise<Setup>,
  *   generate: (req: any) => Promise<{ text: string, model: string, usage: any }>,
+ *   waitTickMs?: number,
  * }} deps
  */
 export function createAskHandler(deps) {
@@ -146,6 +147,13 @@ export function createAskHandler(deps) {
           note: prev ? `${prev.label} ${SHORT_REASON[/** @type {keyof typeof SHORT_REASON} */ (prev.kind)] || 'failed'}; trying ${step.label}…` : `Asking ${step.label}…`,
         });
         const provider = getProvider(step.providerId);
+        const limitMs = Math.max(budget.timeoutMs, provider.timeoutMs);
+        // A slow provider must not look like a frozen panel: say how long it has been.
+        const startedAt = Date.now();
+        const ticker = setInterval(() => {
+          const secs = Math.round((Date.now() - startedAt) / 1000);
+          send({ type: 'progress', note: `Still waiting for ${step.label}… ${secs} s (moves on after ${Math.round(limitMs / 1000)} s)` });
+        }, deps.waitTickMs ?? 5000);
         try {
           const out = await deps.generate({
             providerId: step.providerId,
@@ -155,7 +163,7 @@ export function createAskHandler(deps) {
             parts: prompt.parts,
             maxOutputTokens: budget.maxOutputTokens,
             thinking: provider.kind === 'gemini' ? budget.thinking : null,
-            signal: AbortSignal.any([abort.signal, AbortSignal.timeout(Math.max(budget.timeoutMs, provider.timeoutMs))]),
+            signal: AbortSignal.any([abort.signal, AbortSignal.timeout(limitMs)]),
           });
           finish({
             type: 'answer',
@@ -167,12 +175,14 @@ export function createAskHandler(deps) {
             tier: p.tier,
             caution: step.caution,
             pausedAt: ctx.meta.time,
-            switched: failures.map((f) => ({ label: f.label, kind: f.kind })),
+            switched: failures.map((f) => ({ label: f.label, kind: f.kind, reason: SHORT_REASON[/** @type {keyof typeof SHORT_REASON} */ (f.kind)] || 'failed' })),
           });
           return;
         } catch (err) {
           if (abort.signal.aborted) return;
           failures.push({ label: step.label, kind: err instanceof ProviderError ? err.kind : 'network' });
+        } finally {
+          clearInterval(ticker);
         }
       }
       finish({ type: 'error', code: 'all-failed', message: allFailedMessage(failures) });

@@ -107,7 +107,7 @@ test('fallback and Ctrl+Enter: Gemini busy at high thinking, Groq answers, the s
   expect(seen.gemini[0].body.generationConfig.thinkingConfig.thinkingLevel).toBe('high');
   expect(seen.groq).toHaveLength(1);
   expect(seen.groq[0].body.max_tokens).toBe(8192);
-  await expect(host.locator('.switched')).toHaveText("Google Gemini couldn't answer, so Groq did.");
+  await expect(host.locator('.switched')).toHaveText('Google Gemini is busy, so Groq answered.');
   await expect(host.locator('.foot')).toHaveText('Groq · qwen/qwen3.8-27b · Deep · 900 in / 40 out tokens');
 });
 
