@@ -147,7 +147,8 @@ export function createAskHandler(deps) {
           note: prev ? `${prev.label} ${SHORT_REASON[/** @type {keyof typeof SHORT_REASON} */ (prev.kind)] || 'failed'}; trying ${step.label}…` : `Asking ${step.label}…`,
         });
         const provider = getProvider(step.providerId);
-        const limitMs = Math.max(budget.timeoutMs, provider.timeoutMs);
+        // Cloud providers get the tier's limit; a local model keeps its longer cold-load time.
+        const limitMs = provider.needsKey ? budget.timeoutMs : Math.max(budget.timeoutMs, provider.timeoutMs);
         // A slow provider must not look like a frozen panel: say how long it has been.
         const startedAt = Date.now();
         const ticker = setInterval(() => {

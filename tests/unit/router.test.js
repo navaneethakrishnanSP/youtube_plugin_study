@@ -93,4 +93,5 @@ test('budgets grow with the tier', () => {
   assert.ok(BUDGETS.quick.frameEdge < BUDGETS.standard.frameEdge && BUDGETS.standard.frameEdge < BUDGETS.deep.frameEdge);
   assert.ok(BUDGETS.quick.backSec < BUDGETS.standard.backSec);
   assert.ok(BUDGETS.quick.maxOutputTokens < BUDGETS.deep.maxOutputTokens);
+  assert.deepEqual([BUDGETS.standard.timeoutMs, BUDGETS.deep.timeoutMs], [25_000, 40_000]);
 });

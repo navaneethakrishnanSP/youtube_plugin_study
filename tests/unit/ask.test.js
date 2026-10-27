@@ -193,11 +193,28 @@ test('a slow provider gets "still waiting" lines with the time and when it moves
   assert.equal(last.type, 'answer');
   const waiting = port.sent.filter((m) => m.type === 'progress' && /^Still waiting for Google Gemini/.test(m.note));
   assert.ok(waiting.length >= 2, `got ${waiting.length}`);
-  assert.match(waiting[0].note, /moves on after 45 s\)$/);
+  assert.match(waiting[0].note, /moves on after 25 s\)$/);
   // The ticker stops once the answer is in.
   const count = port.sent.length;
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(port.sent.length, count);
+});
+
+test('cloud providers get the tier limit; the local model keeps its cold-load limit', async () => {
+  const notes = async (question, setup, forceDeep = false) => {
+    const handle = createAskHandler({
+      loadSetup: async () => setup,
+      waitTickMs: 15,
+      generate: (req) => new Promise((resolve) => setTimeout(() => resolve(ok(req)), 40)),
+    });
+    const port = fakePort();
+    handle(port);
+    port.send({ type: 'ask', question, forceDeep });
+    await port.finished;
+    return port.sent.filter((m) => m.type === 'progress' && /^Still waiting/.test(m.note)).map((m) => m.note);
+  };
+  assert.match((await notes('explain this slide', ALL, true))[0], /moves on after 40 s\)$/);
+  assert.match((await notes('what is SGD', { keys: {}, settings: { ollama: { enabled: true } } }))[0], /^Still waiting for Ollama.*moves on after 120 s\)$/);
 });
 
 test('switched entries carry a plain reason', async () => {

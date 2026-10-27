@@ -15,9 +15,11 @@ import { getProvider } from '../providers/config.js';
 /** @type {Record<Tier, TierBudget>} */
 export const BUDGETS = {
   // Thinking tokens count against the output cap on Gemini, so caps leave room for them.
+  // timeoutMs is how long one cloud provider gets before the next is tried (user choice
+  // 2026-10-23: an overloaded Gemini hung the full 90 s on deep while Groq took ~1 s).
   quick: { frameEdge: 512, backSec: 30, aheadSec: 15, maxOutputTokens: 512, thinking: 'minimal', timeoutMs: 30_000 },
-  standard: { frameEdge: 768, backSec: 150, aheadSec: 60, maxOutputTokens: 2048, thinking: 'low', timeoutMs: 45_000 },
-  deep: { frameEdge: 1024, backSec: 150, aheadSec: 60, maxOutputTokens: 8192, thinking: 'high', timeoutMs: 90_000 },
+  standard: { frameEdge: 768, backSec: 150, aheadSec: 60, maxOutputTokens: 2048, thinking: 'low', timeoutMs: 25_000 },
+  deep: { frameEdge: 1024, backSec: 150, aheadSec: 60, maxOutputTokens: 8192, thinking: 'high', timeoutMs: 40_000 },
 };
 
 const LOCAL_CAUTION = 'Answered by the small local model. Double-check it.';
