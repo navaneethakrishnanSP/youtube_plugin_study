@@ -1,7 +1,7 @@
 param([string]$Model, [string]$Question, [int]$MaxOut = 800, [string]$Thinking = '', [switch]$NoImage)
 $ErrorActionPreference = 'Stop'
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$envFile = 'C:\Users\navan\projects\youtube_plugin_study\.env.local'
+$envFile = Join-Path $dir '..\.env.local'
 $key = ((Get-Content $envFile | Where-Object { $_ -match '^GEMINI_API_KEY=' }) -split '=', 2)[1].Trim()
 
 $transcript = Get-Content "$dir\window.txt" -Raw

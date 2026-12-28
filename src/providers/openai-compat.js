@@ -20,7 +20,7 @@ export function buildRequest(a) {
   /** @type {Record<string, string>} */
   const headers = { 'content-type': 'application/json' };
   if (a.apiKey) headers.authorization = `Bearer ${a.apiKey}`;
-  if (a.provider === 'openrouter') headers['x-title'] = 'YouTube Study Assistant';
+  if (a.provider === 'openrouter') headers['x-title'] = 'Study Assistant for YouTube';
   const fallbacks = a.fallbacks || [];
   // OpenRouter bills the model that answers; never let a fallback be a paid one.
   if (fallbacks.some((m) => !m.endsWith(':free'))) throw new Error('fallback models must be :free');

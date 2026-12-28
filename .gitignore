@@ -22,3 +22,6 @@ Thumbs.db
 
 # Local-model benchmark outputs written next to spike/bench.ps1
 spike/answer_*.txt
+
+# Release package
+*.zip

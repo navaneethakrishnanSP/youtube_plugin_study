@@ -1,14 +1,16 @@
 {
   "name": "youtube_plugin_study",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Chrome extension: pause a YouTube lecture and ask about what's on screen.",
   "scripts": {
     "test": "node --test \"tests/unit/**/*.test.js\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "package": "git archive --format=zip -o study-assistant.zip HEAD manifest.json src icons LICENSE"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0"
-  }
+  },
+  "license": "MIT"
 }

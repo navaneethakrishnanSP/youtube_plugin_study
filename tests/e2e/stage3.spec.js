@@ -90,6 +90,8 @@ test('standard question: frame + transcript sent, answer rendered with jump link
   await expect(textarea).toHaveValue('');
   await expect(host.locator('button.ask')).toBeEnabled();
 
+  if (process.env.SCREENSHOT) await page.screenshot({ path: process.env.SCREENSHOT });
+
   await host.locator('.later button.time').click();
   await expect.poll(async () => Math.round((await videoState(page)).t)).toBe(12);
   expect((await videoState(page)).paused).toBe(true);

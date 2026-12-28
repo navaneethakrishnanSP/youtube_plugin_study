@@ -50,7 +50,7 @@ The router uses local heuristics only and never makes an extra LLM call to decid
 
 ## Local model (Ollama)
 
-- Ollama 0.40.5 (it auto-updates). **The Ollama app's own Settings → Model location overrides `OLLAMA_MODELS`.** After an update it reverted to `C:\Users\navan\.ollama\models` and the model "disappeared"; the user set it back in the app. The first call after load takes about 15 s (the Test timeout is 120 s). Other settings are **user** environment variables:
+- Ollama 0.40.5 (it auto-updates). **The Ollama app's own Settings → Model location overrides `OLLAMA_MODELS`.** After an update it reverted to `%USERPROFILE%\.ollama\models` and the model "disappeared"; the user set it back in the app. The first call after load takes about 15 s (the Test timeout is 120 s). Other settings are **user** environment variables:
   - `OLLAMA_MODELS=D:\ollama\models`
   - `OLLAMA_ORIGINS=chrome-extension://*`
   - `OLLAMA_MAX_LOADED_MODELS=1`
