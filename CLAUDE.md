@@ -40,7 +40,7 @@ The router uses local heuristics only and never makes an extra LLM call to decid
 |---|---|---|
 | Quick | Short define / acronym / bare-term questions | Local `qwen3-vl:4b-instruct` (if enabled) → Gemini Flash-Lite → Groq → OpenRouter |
 | Standard | Default; "explain what's on screen" | Gemini Flash → Groq → OpenRouter → Flash-Lite → local (labelled "local model, check this") |
-| Deep | elaborate / derive / compare / why / step-by-step / Ctrl+Enter | Gemini Flash with high thinking → Groq → OpenRouter |
+| Deep | elaborate / derive / compare / why / step-by-step / Ctrl+Enter | Gemini Flash with high thinking → Groq → OpenRouter → Gemini Flash-Lite (labelled "smaller model, double-check") |
 
 - On a 429 or quota error, mark the model exhausted (per model for rate/daily limits, per provider for credit/auth errors), switch to the next model, and show a visible "quota out on X, switched to Y" notice.
 - If every model is exhausted, show the quota-out message only.

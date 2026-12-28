@@ -332,8 +332,11 @@
         later.replaceChildren(...(times.length ? [document.createTextNode('Explained at'), ...times.map((t) => timeButton(t.v, t.label, onJump))] : []));
         $('.body').replaceChildren(...blocksToNodes(blocks, onJump));
         $('.caution').textContent = a.caution || '';
+        // Name the models when two from the same provider are involved.
+        const sameProvider = a.switched.some((x) => x.label.split(' (')[0] === a.providerLabel);
+        const name = (/** @type {string} */ label) => (sameProvider ? label : label.split(' (')[0]);
         $('.switched').textContent = a.switched.length
-          ? `${a.switched.map((x) => `${x.label.split(' (')[0]} ${x.reason || "couldn't answer"}`).join('; ')}, so ${a.providerLabel} answered.`
+          ? `${a.switched.map((x) => `${name(x.label)} ${x.reason || "couldn't answer"}`).join('; ')}, so ${name(`${a.providerLabel} (${a.model})`)} answered.`
           : '';
         $('.foot').textContent = `${a.providerLabel} · ${a.model} · ${TIER_LABEL[a.tier]} · ${tokensText(a.usage)}`;
         answer.hidden = false;

@@ -23,6 +23,7 @@ export const BUDGETS = {
 };
 
 const LOCAL_CAUTION = 'Answered by the small local model. Double-check it.';
+const LITE_CAUTION = 'Answered by a smaller, faster model. Double-check it.';
 
 /** @type {Record<Tier, { providerId: string, modelTier: Tier, caution?: string }[]>} */
 const ORDER = {
@@ -43,6 +44,8 @@ const ORDER = {
     { providerId: 'gemini', modelTier: 'deep' },
     { providerId: 'groq', modelTier: 'deep' },
     { providerId: 'openrouter', modelTier: 'deep' },
+    // Last resort, so a Gemini-only setup still answers when the main model is overloaded.
+    { providerId: 'gemini', modelTier: 'quick', caution: LITE_CAUTION },
   ],
 };
 

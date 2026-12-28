@@ -75,7 +75,8 @@ test('chainFor: only set-up providers, in tier order', () => {
   const ids = (tier, setup) => chainFor(tier, setup).map((s) => `${s.providerId}:${s.modelTier}`);
   assert.deepEqual(ids('quick', all), ['ollama:quick', 'gemini:quick', 'groq:quick', 'openrouter:quick']);
   assert.deepEqual(ids('standard', all), ['gemini:standard', 'groq:standard', 'openrouter:standard', 'gemini:quick', 'ollama:standard']);
-  assert.deepEqual(ids('deep', all), ['gemini:deep', 'groq:deep', 'openrouter:deep']);
+  assert.deepEqual(ids('deep', all), ['gemini:deep', 'groq:deep', 'openrouter:deep', 'gemini:quick']);
+  assert.match(chainFor('deep', { keys: { gemini: 'g' }, settings: {} }).at(-1)?.caution ?? '', /smaller/);
   // Ollama off and no Gemini key: only what is set up remains.
   assert.deepEqual(ids('quick', { keys: { groq: 'q' }, settings: {} }), ['groq:quick']);
   assert.deepEqual(ids('deep', { keys: {}, settings: { ollama: { enabled: true } } }), []);

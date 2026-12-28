@@ -172,3 +172,15 @@ test('closing the panel mid-question cancels it; reopening shows a ready panel',
   await expect(host.locator('.answer')).toBeHidden();
   await expect(host.locator('button.ask')).toBeEnabled();
 });
+
+test('Gemini only, deep question: the lighter model steps in, with a caution and model names', async ({ context, fakeYouTube, serviceWorker }) => {
+  await fakeProviders(context, {
+    gemini: (req) => (req.url().includes('flash-lite') ? geminiOk('It sets the step size.') : { status: 429, contentType: 'application/json', body: GEMINI_429 }),
+  });
+  const { host, textarea } = await openPanel(context, serviceWorker, { keys: { gemini: KEYS.gemini } });
+  await textarea.fill('why does the learning rate matter');
+  await textarea.press('Enter');
+  await expect(host).toHaveAttribute('data-answer', 'ok', { timeout: 10_000 });
+  await expect(host.locator('.switched')).toHaveText('Google Gemini (gemini-3.8-flash) is busy, so Google Gemini (gemini-3.5-flash-lite) answered.');
+  await expect(host.locator('.caution')).toContainText('smaller, faster model');
+});
