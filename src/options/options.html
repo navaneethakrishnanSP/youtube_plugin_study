@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Assistant Settings</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Study Assistant settings</h1>
+    <p class="lead">Add <strong>at least one free key</strong>. More keys means more free answers: when one provider's free allowance runs out, the next one takes over.</p>
+    <p class="privacy">Keys are saved only in this browser on this computer (not synced, not encrypted) and are sent only to the provider they belong to.</p>
+  </header>
+  <section id="providers" aria-label="Providers"></section>
+  <p class="foot">No card needed for any of these. Paid models are never used.</p>
+</main>
+<template id="card">
+  <article class="card">
+    <div class="head">
+      <h2 class="name"></h2>
+      <span class="state" aria-live="polite"></span>
+    </div>
+    <p class="note"></p>
+    <a class="getkey" target="_blank" rel="noopener noreferrer"></a>
+    <form class="keyform" autocomplete="off">
+      <input class="key" type="password" spellcheck="false" autocomplete="off" aria-label="API key">
+      <button class="save" type="submit">Save</button>
+    </form>
+    <label class="enable" hidden><input type="checkbox" class="enabled"> Use for quick questions</label>
+    <div class="actions">
+      <button class="test" type="button" disabled>Test</button>
+      <button class="remove" type="button" disabled>Remove key</button>
+    </div>
+    <p class="result" aria-live="polite"></p>
+  </article>
+</template>
+<script type="module" src="options.js"></script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 # Secrets — API keys live only here or in chrome.storage.local, never in git
 .env
 .env.*
+# Placeholders only, for others to copy
+!.env.example
 *.key
 secrets/
 
@@ -20,3 +22,6 @@ Thumbs.db
 
 # Local-model benchmark outputs written next to spike/bench.ps1
 spike/answer_*.txt
+
+# Release package
+*.zip

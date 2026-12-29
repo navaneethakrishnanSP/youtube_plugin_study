@@ -27,7 +27,10 @@
           <a class="ytp-next-button ytp-button" href="/watch?v=fixtureB" aria-label="Next">&#9654;&#9654;</a>
           <span class="ytp-chapter-title-content"></span>
         </div>
-        <div class="ytp-right-controls"><button class="ytp-fullscreen-button ytp-button" aria-label="Full screen">[ ]</button></div>
+        <div class="ytp-right-controls">
+          <button class="ytp-subtitles-button ytp-button" aria-label="Subtitles/closed captions" aria-pressed="false">CC</button>
+          <button class="ytp-fullscreen-button ytp-button" aria-label="Full screen">[ ]</button>
+        </div>
       </div>
     </div>
     <ytd-watch-metadata><h1></h1></ytd-watch-metadata>
@@ -38,18 +41,62 @@
   const VIDEOS = {
     fixtureA: 'Fixture Lecture A: Optimisation Basics',
     fixtureB: 'Fixture Lecture B: Training Dynamics',
+    fixtureC: 'Fixture Lecture C: No Captions',
+    fixtureD: 'Fixture Lecture D: Long Transcript',
+  };
+  // Track lists shaped like YouTube's playerCaptionsTracklistRenderer.captionTracks.
+  const TRACKS = {
+    fixtureA: [
+      { languageCode: 'en', kind: 'asr', name: { simpleText: 'English (auto-generated)' } },
+      { languageCode: 'en-US', name: { simpleText: 'English (United States)' } },
+    ],
+    fixtureB: [{ languageCode: 'en', kind: 'asr', name: { simpleText: 'English (auto-generated)' } }],
+    fixtureC: [],
+    fixtureD: [{ languageCode: 'en', name: { simpleText: 'English' } }],
   };
   const CHAPTERS = [[0, 'Introduction'], [12, 'Learning rate'], [24, 'Wrap-up']];
   const video = document.querySelector('video');
   const chapterEl = document.querySelector('.ytp-chapter-title-content');
   const player = document.getElementById('movie_player');
+  const ccButton = document.querySelector('.ytp-subtitles-button');
+  let currentId = null;
+  let ccTrack = {};
+  window.__timedtextRequests = 0;
+
+  // Player API subset the extension's page hook uses (page world only, like YouTube).
+  player.getPlayerResponse = () => ({
+    videoDetails: { videoId: currentId, title: VIDEOS[currentId] },
+    captions: (TRACKS[currentId] || []).length
+      ? { playerCaptionsTracklistRenderer: { captionTracks: TRACKS[currentId].map((t) => ({ ...t, baseUrl: `/api/timedtext?v=${currentId}&lang=${t.languageCode}&exp=xpe` })) } }
+      : undefined,
+  });
+  player.loadModule = () => undefined;
+  player.unloadModule = (m) => { if (m === 'captions') setTrack({}); };
+  player.getOption = (m, k) => (m === 'captions' && k === 'track' ? { ...ccTrack } : undefined);
+  player.setOption = (m, k, v) => { if (m === 'captions' && k === 'track') setTrack(v); };
+
+  function setTrack(v) {
+    ccTrack = v && v.languageCode ? { languageCode: v.languageCode } : {};
+    ccButton.setAttribute('aria-pressed', String(Boolean(ccTrack.languageCode)));
+    if (ccTrack.languageCode) requestCaptions();
+  }
+  // Like the real player: captions arrive by XHR, and the URL carries the PoToken marker.
+  function requestCaptions() {
+    window.__timedtextRequests += 1;
+    const x = new XMLHttpRequest();
+    x.open('GET', `/api/timedtext?v=${currentId}&lang=${ccTrack.languageCode}&exp=xpe&fmt=json3`);
+    x.send();
+  }
+  ccButton.addEventListener('click', () => setTrack(ccTrack.languageCode ? {} : { languageCode: (TRACKS[currentId] || [])[0]?.languageCode }));
 
   function load(id) {
+    currentId = id;
     const title = VIDEOS[id] || `Unknown video ${id}`;
     document.title = `${title} - YouTube`;
     document.querySelector('ytd-watch-metadata h1').textContent = title;
     video.src = '/__fixture/slides.webm';
     video.play().catch(() => undefined);
+    if (ccTrack.languageCode) requestCaptions();
   }
 
   video.addEventListener('timeupdate', () => {

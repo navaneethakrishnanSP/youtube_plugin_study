@@ -51,6 +51,29 @@ test('per-tab switch: badge, button, second tab unaffected, off removes everythi
   expect(await badgeText(serviceWorker, tabId)).toBe('');
 });
 
+test('switching on replaces leftovers from an older build (old button and panel)', async ({ context, fakeYouTube, serviceWorker }) => {
+  const page = await context.newPage();
+  await page.goto(A);
+  await waitForPlayableVideo(page);
+  // What a tab looks like after the extension is reloaded: old DOM still present.
+  await page.evaluate(() => {
+    const old = document.createElement('button');
+    old.id = 'yt-study-toggle-btn';
+    old.textContent = '?';
+    document.querySelector('.ytp-right-controls').prepend(old);
+    const oldPanel = document.createElement('div');
+    oldPanel.id = 'yt-study-panel-host';
+    document.querySelector('#secondary-inner').prepend(oldPanel);
+  });
+  await toggleStudy(serviceWorker, A);
+  const btn = page.locator('#yt-study-toggle-btn');
+  await expect(btn).toHaveCount(1);
+  await expect(btn.locator('svg')).toHaveCount(1);
+  await expect(page.locator('#yt-study-panel-host')).toHaveCount(0);
+  await btn.click();
+  await expect(page.locator('#yt-study-panel-host img')).toHaveAttribute('data-brightness', /\d+/);
+});
+
 test('panel: pauses video, shows frame/title/time/chapter, isolates keys and clicks, close stays paused', async ({ context, fakeYouTube, serviceWorker }) => {
   const { page } = await openStudyTab(context, serviceWorker);
   await page.waitForTimeout(13_000); // into the "Learning rate" chapter
@@ -79,10 +102,10 @@ test('panel: pauses video, shows frame/title/time/chapter, isolates keys and cli
   }
   await expect(textarea).toHaveValue('k jlf');
 
-  // Ask is disabled (not hidden) until answering exists, with a note saying why.
+  // Ask is live, and the line under it explains the keys.
   await expect(host.locator('button.ask')).toBeVisible();
-  await expect(host.locator('button.ask')).toBeDisabled();
-  await expect(host.locator('.status')).toHaveText(/Answers arrive in the next update/);
+  await expect(host.locator('button.ask')).toBeEnabled();
+  await expect(host.locator('.status')).toHaveText(/Ctrl\+Enter for a deeper answer/);
   // Enter never inserts a newline; Shift+Enter does.
   await textarea.press('Enter');
   await expect(textarea).toHaveValue('k jlf');
@@ -104,6 +127,8 @@ test('theatre mode moves the panel over the player', async ({ context, fakeYouTu
   await page.evaluate(() => document.querySelector('ytd-watch-flexy').setAttribute('theater', ''));
   await expect.poll(() => page.evaluate(() => document.getElementById('yt-study-panel-host').parentElement.id)).toBe('movie_player');
   expect(await page.evaluate(() => document.getElementById('yt-study-panel-host').dataset.mode)).toBe('overlay');
+  // The thumbnail is hidden while floating (the paused video is right behind the panel).
+  await expect(page.locator('#yt-study-panel-host img')).toBeHidden();
   // A click inside the overlay must not toggle playback underneath.
   const before = await videoState(page);
   await page.locator('#yt-study-panel-host .panel').click();
