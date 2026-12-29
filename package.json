@@ -10,7 +10,7 @@
     "package": "git archive --format=zip -o study-assistant.zip HEAD manifest.json src icons LICENSE"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0"
+    "@playwright/test": "^1.66.1"
   },
   "license": "MIT"
 }
